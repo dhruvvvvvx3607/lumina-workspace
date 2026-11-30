@@ -542,8 +542,80 @@ input, textarea {
 }
 
 .auth-footer {
-  margin-top: 22px;
+  margin-top: 14px;
   text-align: center;
+}
+
+.auth-server-config {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.btn-link-server {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.btn-link-server:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.server-config-panel {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.server-config-label {
+  font-size: 11px;
+  color: #cbd5e1;
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 500;
+}
+
+.server-config-row {
+  display: flex;
+  gap: 8px;
+}
+
+.server-config-row input {
+  flex: 1;
+  font-size: 12px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  color: #f8fafc;
+  outline: none;
+}
+
+.server-config-row input:focus {
+  border-color: #6366f1;
+}
+
+.server-ping-text {
+  font-size: 11px;
+  margin-top: 6px;
+  color: #94a3b8;
 }
 
 .auth-security-notice {

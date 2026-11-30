@@ -6,10 +6,27 @@
 (function () {
   'use strict';
 
-  // Backend URL (Automatically points to Render when running on Firebase .web.app domain)
-  const API_BASE = (window.location.origin.includes('web.app') || window.location.origin.includes('firebaseapp.com'))
-    ? 'https://lumina-workspace.onrender.com'
-    : '';
+  // Backend URL Resolution:
+  // 1. User manual override (saved in localStorage)
+  // 2. Global window configuration if injected
+  // 3. Railway backend when running on Firebase Hosting (.web.app or .firebaseapp.com)
+  // 4. Same-origin (empty string) for local development or direct Railway hosting
+  function resolveApiBase() {
+    const saved = localStorage.getItem('prism_backend_url');
+    if (saved && saved.trim()) {
+      return saved.trim().replace(/\/+$/, '');
+    }
+    if (window.BACKEND_API_URL && window.BACKEND_API_URL.trim()) {
+      return window.BACKEND_API_URL.trim().replace(/\/+$/, '');
+    }
+    if (window.location.origin.includes('web.app') || window.location.origin.includes('firebaseapp.com')) {
+      // Default Railway cloud backend
+      return 'https://prism-chat.up.railway.app';
+    }
+    return '';
+  }
+
+  let API_BASE = resolveApiBase();
 
   // --- State ---
   let currentUser = null;
@@ -37,6 +54,14 @@
   const regUsername = document.getElementById('regUsername');
   const regDisplayName = document.getElementById('regDisplayName');
   const regPassword = document.getElementById('regPassword');
+
+  // Server Backend Config elements
+  const btnToggleServerConfig = document.getElementById('btnToggleServerConfig');
+  const serverConfigPanel = document.getElementById('serverConfigPanel');
+  const customBackendInput = document.getElementById('customBackendInput');
+  const btnSaveBackendUrl = document.getElementById('btnSaveBackendUrl');
+  const serverStatusText = document.getElementById('serverStatusText');
+  const serverPingStatus = document.getElementById('serverPingStatus');
 
   // Header / Actions
   const btnPanic = document.getElementById('btnPanic');
@@ -326,10 +351,82 @@
   // ==========================================
   // INITIALIZATION & LIFECYCLE
   // ==========================================
+  initServerConfig();
   initThemes();
   initEmojis();
   initStickers();
   checkAuth();
+
+  // 0. Backend Server Configuration (Railway & Firebase Hosting sync)
+  function initServerConfig() {
+    if (!btnToggleServerConfig || !serverConfigPanel) return;
+
+    if (customBackendInput) {
+      customBackendInput.value = API_BASE || '';
+    }
+
+    updateServerStatusLabel();
+
+    btnToggleServerConfig.addEventListener('click', (e) => {
+      e.preventDefault();
+      serverConfigPanel.classList.toggle('hidden');
+      if (!serverConfigPanel.classList.contains('hidden') && customBackendInput) {
+        customBackendInput.focus();
+      }
+    });
+
+    if (btnSaveBackendUrl && customBackendInput) {
+      btnSaveBackendUrl.addEventListener('click', async () => {
+        const val = customBackendInput.value.trim().replace(/\/+$/, '');
+        if (val) {
+          localStorage.setItem('prism_backend_url', val);
+          API_BASE = val;
+        } else {
+          localStorage.removeItem('prism_backend_url');
+          API_BASE = resolveApiBase();
+          customBackendInput.value = API_BASE;
+        }
+        updateServerStatusLabel();
+
+        if (serverPingStatus) {
+          serverPingStatus.textContent = '⏳ Testing connection to ' + (API_BASE || 'origin') + '...';
+          serverPingStatus.style.color = '#94a3b8';
+        }
+
+        try {
+          const res = await fetch(`${API_BASE}/api/ping`);
+          const d = await res.json();
+          if (serverPingStatus) {
+            serverPingStatus.textContent = `✅ Connected to ${API_BASE} (${d.storage || 'active'})`;
+            serverPingStatus.style.color = '#10b981';
+          }
+          if (socket) {
+            socket.disconnect();
+            if (authToken) initSocket();
+          }
+        } catch (e) {
+          if (serverPingStatus) {
+            serverPingStatus.textContent = '⚠️ Cannot connect. Ensure Railway service is active.';
+            serverPingStatus.style.color = '#f43f5e';
+          }
+        }
+      });
+    }
+  }
+
+  function updateServerStatusLabel() {
+    if (!serverStatusText) return;
+    if (API_BASE) {
+      try {
+        const urlObj = new URL(API_BASE);
+        serverStatusText.textContent = `Server: ${urlObj.host}`;
+      } catch (e) {
+        serverStatusText.textContent = `Server: ${API_BASE}`;
+      }
+    } else {
+      serverStatusText.textContent = `Server: Same Origin`;
+    }
+  }
 
   // 1. Theme and Custom Wallpaper System
   function initThemes() {
@@ -708,7 +805,12 @@
 
       enterAppMode();
     } catch (err) {
-      showAlert(err.message, 'error');
+      if (err.name === 'TypeError' || (err.message && err.message.toLowerCase().includes('fetch'))) {
+        showAlert(`Unable to reach backend (${API_BASE || 'origin'}). Please verify your Railway server URL below.`, 'error');
+        if (serverConfigPanel) serverConfigPanel.classList.remove('hidden');
+      } else {
+        showAlert(err.message, 'error');
+      }
     }
   });
 
@@ -741,7 +843,12 @@
 
       enterAppMode();
     } catch (err) {
-      showAlert(err.message, 'error');
+      if (err.name === 'TypeError' || (err.message && err.message.toLowerCase().includes('fetch'))) {
+        showAlert(`Unable to reach backend (${API_BASE || 'origin'}). Please verify your Railway server URL below.`, 'error');
+        if (serverConfigPanel) serverConfigPanel.classList.remove('hidden');
+      } else {
+        showAlert(err.message, 'error');
+      }
     }
   });
 

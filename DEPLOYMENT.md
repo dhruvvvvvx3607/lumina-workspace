@@ -1,48 +1,103 @@
-# Production Deployment Guide &bull; Render & Railway
+# Production Deployment Guide: Railway (Backend) & Firebase (Frontend)
 
-Your project repository in `C:\Users\SAI\.gemini\antigravity\scratch\prism-chat` has been fully configured and initialized with Git and all cloud deployment descriptors:
-- `render.yaml` &mdash; Render Infrastructure-as-Code Blueprint
-- `railway.json` & `Procfile` &mdash; Railway native deployment specification
-- `Dockerfile` & `.dockerignore` &mdash; Container deployment for any cloud host
-- `.gitignore` &mdash; Excludes node_modules, temp files, and uploads
+## 1. Why Did User Accounts Vanish After 15 Minutes?
+
+### The Root Cause (Render Free Tier Inactivity Sleep)
+- **Render's Free Tier** automatically puts web services to sleep after **15 minutes of inactivity** (no inbound HTTP traffic).
+- Render free tier containers use an **ephemeral disk**. When Render shuts down an idle container and wakes it back up upon the next request, the entire container is recreated fresh from the Git commit.
+- Any new user accounts registered in `data/database.json` during the 15-minute session were completely erased from disk when Render slept. When users reopened the app, their accounts no longer existed in the wiped file, causing a `401 User does not exist` error.
 
 ---
 
-## Option 1: Deploying to Render (Recommended &bull; 100% Free Tier)
+## 2. The Permanent Fix (Never Vanish Again)
 
-Render provides automated HTTPS (SSL), WebSocket support, and cloud DDoS protection.
+1. **Always-On Backend on Railway**:
+   - Railway services **do not sleep after 15 minutes of inactivity**. They run 24/7 without idle spin-down.
+2. **Persistent Volume Storage**:
+   - In Railway, you can mount a persistent volume at `/app/data` (configured via `DATA_DIR` in `db.js`). This writes `database.json` to a persistent SSD that survives all restarts, redeployments, and crashes.
+3. **Cloud Database (MongoDB Atlas / Railway MongoDB)**:
+   - `db.js` includes built-in MongoDB Atlas cloud persistence. Setting the `MONGODB_URI` environment variable saves all users, accounts, and chats into a cloud database.
+4. **Automated Keep-Alive Heartbeat**:
+   - Built-in `/api/ping` and automatic background heartbeat self-ping keeps the backend alive and actively monitored.
+5. **Ultra-Fast Global Frontend on Firebase Hosting**:
+   - The frontend is served statically via Google Firebase Hosting CDN (`https://d-communication.web.app`), providing lightning-fast loading, SSL, and instant access.
 
-### Step 1: Push Project to GitHub
-1. Go to [github.com/new](https://github.com/new) and create a new repository (e.g. `lumina-workspace` or `prism-chat`).
-2. Run these commands in your PowerShell / terminal:
-   ```powershell
-   cd C:\Users\SAI\.gemini\antigravity\scratch\prism-chat
-   git remote add origin https://github.com/<your-username>/<your-repo-name>.git
-   git branch -M main
-   git push -u origin main
+---
+
+## 3. Undeploying Old Services
+
+### A. Firebase Hosting
+Firebase Hosting has already been undeployed using the CLI:
+```powershell
+npx firebase hosting:disable --force
+```
+*(Your site `https://d-communication.web.app` is cleanly taken offline until you re-deploy below).*
+
+### B. Render
+1. Go to [dashboard.render.com](https://dashboard.render.com).
+2. Select your `prism-workspace` / `lumina-workspace` service.
+3. Scroll down in the **Settings** tab:
+   - Click **Suspend Service** (to pause) OR click **Delete Web Service** (to completely undeploy).
+
+### C. Railway (Old Deployments)
+1. Go to [railway.com/dashboard](https://railway.com/dashboard).
+2. Open your project. If you have an existing service you want to clean:
+   - Click the service &rarr; **Settings** &rarr; **Delete Service**.
+
+---
+
+## 4. Deploying Backend to Railway
+
+Railway runs your Node.js + Socket.io server 24/7 with WebSocket support.
+
+### Step 1: Push latest code to GitHub
+Make sure your GitHub repository (`lumina-workspace`) has the latest commits:
+```powershell
+git push origin main
+```
+
+### Step 2: Deploy on Railway
+1. Go to [railway.com/new](https://railway.com/new) and sign in.
+2. Click **Deploy from GitHub repo**.
+3. Select your repository: `dhruvvvvvx3607/lumina-workspace`.
+4. Railway will automatically detect `railway.json` and start the build using Nixpacks/Node.js.
+
+### Step 3: Prevent Account Loss (Crucial: Choose Either Option A or B)
+
+#### Option A: Attach a Persistent Volume in Railway (Recommended &bull; 1-Click)
+1. In your Railway service view, click **Data** or **Volumes** (or go to service **Settings** &rarr; **Volumes**).
+2. Click **+ New Volume** (or **Add Volume**).
+3. Set the Mount Path to:
    ```
+   /app/data
+   ```
+4. Click **Add Volume**.
+   *All user accounts, chat logs, and uploaded files in `/app/data/database.json` are now permanently saved on persistent storage and will never vanish.*
 
-### Step 2: Connect to Render
-1. Go to [dashboard.render.com](https://dashboard.render.com) and sign in.
-2. Click **New +** &rarr; **Blueprints** (or **Web Service**).
-3. Select your GitHub repository.
-4. Render will automatically detect `render.yaml` and configure:
-   - **Environment:** Node
-   - **Build Command:** `npm install`
-   - **Start Command:** `npm start`
-   - **Auto HTTPS & Firewall:** Handled automatically
-5. Click **Apply**. Within 1–2 minutes, your web app will be live at:
-   `https://prism-workspace.onrender.com` (or your chosen name).
+#### Option B: Connect Free MongoDB Atlas / Railway MongoDB
+1. In your Railway project, click **New** &rarr; **Database** &rarr; **Add MongoDB** (or create a free cluster on [mongodb.com/atlas](https://www.mongodb.com/atlas)).
+2. In your Railway web service **Variables** tab, add:
+   - **`MONGODB_URI`**: your MongoDB connection string (e.g. `${{MongoDB.MONGO_URL}}` or `mongodb+srv://...`).
+3. The app will automatically connect and activate cloud database persistence.
+
+### Step 4: Generate Domain
+1. In your Railway service, go to **Settings** &rarr; **Networking** &rarr; **Public Networking**.
+2. Click **Generate Domain**.
+3. Copy your URL (e.g. `https://prism-chat.up.railway.app` or `https://lumina-workspace-production.up.railway.app`).
 
 ---
 
-## Option 2: Deploying to Railway
+## 5. Deploying Frontend to Firebase Hosting
 
-Railway provides instantaneous deployment with low-latency WebSocket routing.
+Deploy the frontend to Firebase:
+```powershell
+npx firebase deploy --only hosting
+```
+Your frontend is now live at:
+**`https://d-communication.web.app`**
 
-### Method A: Deploy via GitHub
-1. Go to [railway.com](https://railway.com).
-2. Click **New Project** &rarr; **Deploy from GitHub repo**.
-3. Select your repository.
-4. Railway will automatically pick up `railway.json` and `Procfile` and deploy your app.
-5. In project settings, click **Generate Domain** to get a clean public URL (e.g. `https://prism-chat.up.railway.app`).
+### Connecting Frontend to Railway:
+When visiting `https://d-communication.web.app`:
+1. The app connects to your Railway backend.
+2. If you generated a custom Railway domain, click **"Server: Railway Cloud ⚙️"** on the login screen or in the Settings dropdown to paste your Railway domain (e.g. `https://your-service.up.railway.app`).
+3. Click **Connect**. It tests the health ping and saves it to your browser storage.

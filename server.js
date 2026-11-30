@@ -54,10 +54,48 @@ const upload = multer({
 });
 
 // Middlewares
-app.use(cors());
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+
+// Health & Keep-Alive Check
+app.get('/api/ping', (req, res) => {
+  res.json({
+    status: 'ok',
+    timestamp: new Date().toISOString(),
+    storage: db.isMongoConnected ? 'mongodb-cloud' : 'persistent-disk',
+    uptime: process.uptime()
+  });
+});
+
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    usersCount: db.data ? db.data.users.length : 0,
+    storage: db.isMongoConnected ? 'mongodb-cloud' : 'persistent-disk'
+  });
+});
+
+// Automatic Keep-alive self-ping (prevents idle spin-down or timeout)
+const KEEP_ALIVE_HOST = process.env.KEEP_ALIVE_URL || process.env.APP_URL || (process.env.RAILWAY_STATIC_URL ? `https://${process.env.RAILWAY_STATIC_URL}` : null);
+if (KEEP_ALIVE_HOST) {
+  const target = KEEP_ALIVE_HOST.startsWith('http') ? KEEP_ALIVE_HOST : `https://${KEEP_ALIVE_HOST}`;
+  console.log(`⏱️ Keep-alive heartbeat enabled targeting: ${target}`);
+  setInterval(() => {
+    try {
+      const client = target.startsWith('https') ? require('https') : require('http');
+      client.get(`${target}/api/ping`, (res) => {
+        res.resume();
+      }).on('error', () => {});
+    } catch (e) {}
+  }, 9 * 60 * 1000); // every 9 mins
+}
 
 // Authentication Helper
 function generateToken(user) {

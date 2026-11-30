@@ -131,6 +131,25 @@
         </button>
       </form>
 
+      <!-- Server Backend Configuration (Useful when running on Firebase CDN pointing to Railway) -->
+      <div class="auth-server-config">
+        <button id="btnToggleServerConfig" type="button" class="btn-link-server" title="Configure Backend Server URL">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span id="serverStatusText">Server: Railway Cloud</span>
+        </button>
+        <div id="serverConfigPanel" class="server-config-panel hidden">
+          <label for="customBackendInput" class="server-config-label">Backend Server URL (Railway):</label>
+          <div class="server-config-row">
+            <input type="text" id="customBackendInput" placeholder="https://prism-chat.up.railway.app" autocomplete="off" spellcheck="false">
+            <button id="btnSaveBackendUrl" type="button" class="btn-primary btn-sm">Connect</button>
+          </div>
+          <p id="serverPingStatus" class="server-ping-text"></p>
+        </div>
+      </div>
+
       <div class="auth-footer">
         <p class="auth-security-notice">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
