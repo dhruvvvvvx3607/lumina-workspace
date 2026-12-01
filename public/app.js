@@ -11,19 +11,37 @@
   // 2. Global window configuration if injected
   // 3. Railway backend when running on Firebase Hosting (.web.app or .firebaseapp.com)
   // 4. Same-origin (empty string) for local development or direct Railway hosting
+  const DEFAULT_RAILWAY_URL = 'https://web-production-3e183f1e.up.railway.app';
+  const LEGACY_PLACEHOLDER_URLS = [
+    'https://prism-chat.up.railway.app',
+    'https://lumina-workspace.onrender.com'
+  ];
+
   function resolveApiBase() {
     const saved = localStorage.getItem('prism_backend_url');
     if (saved && saved.trim()) {
-      return saved.trim().replace(/\/+$/, '');
+      const clean = saved.trim().replace(/\/+$/, '');
+      if (!LEGACY_PLACEHOLDER_URLS.includes(clean)) {
+        return clean;
+      }
+      // Clear stale placeholder URL so user connects to the active Railway backend
+      localStorage.removeItem('prism_backend_url');
     }
     if (window.BACKEND_API_URL && window.BACKEND_API_URL.trim()) {
       return window.BACKEND_API_URL.trim().replace(/\/+$/, '');
     }
     if (window.location.origin.includes('web.app') || window.location.origin.includes('firebaseapp.com')) {
-      // Default Railway cloud backend
-      return 'https://prism-chat.up.railway.app';
+      return DEFAULT_RAILWAY_URL;
     }
     return '';
+  }
+
+  function resolveMediaUrl(url) {
+    if (!url) return '';
+    if (url.startsWith('/') && API_BASE) {
+      return `${API_BASE}${url}`;
+    }
+    return url;
   }
 
   let API_BASE = resolveApiBase();
@@ -1204,12 +1222,13 @@
 
     if (msg.type === 'image') {
       bubbleClass += ' is-image';
-      contentHtml = `<img src="${msg.mediaUrl || msg.content}" alt="Sent photo" loading="lazy">`;
+      const imgUrl = resolveMediaUrl(msg.mediaUrl || msg.content);
+      contentHtml = `<img src="${imgUrl}" alt="Sent photo" loading="lazy">`;
     } else if (msg.type === 'sticker') {
       bubbleClass += ' is-sticker';
       const isImg = msg.content && (msg.content.startsWith('data:image') || msg.content.startsWith('http') || msg.content.startsWith('/'));
       if (isImg) {
-        contentHtml = `<img src="${msg.content}" class="sticker-img-display" alt="Sticker" loading="lazy">`;
+        contentHtml = `<img src="${resolveMediaUrl(msg.content)}" class="sticker-img-display" alt="Sticker" loading="lazy">`;
       } else {
         contentHtml = `<span class="sticker-display">${msg.content}</span>`;
       }
